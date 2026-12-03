@@ -85,10 +85,9 @@ func ExampleEmailDomainService_Delete() {
 func ExampleEmailDomainService_CreateAccount() {
 	client := glesys.NewClient("CL12345", "your-api-key", "my-application/0.0.1")
 
-	// NOTE: All parameters except for EmailAccount and Password are optional and can be omitted.
+	// NOTE: All parameters except for EmailAccount are optional and can be omitted.
 	createaccount, _ := client.EmailDomains.CreateAccount(context.Background(), glesys.CreateAccountParams{
 		EmailAccount:       "new_user@example.com",
-		Password:           "SuperSecretPassword",
 		AntiSpamLevel:      3,
 		AntiVirus:          "yes",
 		AutoRespond:        "yes",
@@ -839,7 +838,7 @@ func ExampleDatabaseService_Create() {
 	details, _ := client.Databases.Create(context.Background(), glesys.CreateDatabaseParams{
 		PlanKey:       "plan-1core-4gib-25gib",
 		Engine:        "mysql",
-		EngineVersion: "8.0",
+		EngineVersion: "8.4",
 		DataCenterKey: "",
 		Name:          "My Database",
 	})
@@ -878,12 +877,9 @@ func ExampleDatabaseService_List() {
 func ExampleDatabaseService_Details() {
 	client := glesys.NewClient("CL12345", "your-api-key", "my-application/0.0.1")
 
-	plans, _ := client.Databases.UpdateAllowlist(context.Background(), glesys.UpdateAllowlistParams{
-		ID:        "db-12345",
-		AllowList: []string{"127.0.0.1", "127.0.0.2"},
-	})
+	details, _ := client.Databases.Details(context.Background(), "db-12345")
 
-	fmt.Printf("%#v\n", plans)
+	fmt.Printf("%#v\n", details)
 }
 
 func ExampleDatabaseService_ConnectionString() {
@@ -902,6 +898,14 @@ func ExampleDatabaseService_ListPlans() {
 	fmt.Printf("%#v\n", plans)
 }
 
+func ExampleDatabaseService_ListEngines() {
+	client := glesys.NewClient("CL12345", "your-api-key", "my-application/0.0.1")
+
+	engines, _ := client.Databases.ListEngines(context.Background())
+
+	fmt.Printf("%#v\n", engines)
+}
+
 func ExampleDatabaseService_EstimatedCost() {
 	client := glesys.NewClient("CL12345", "your-api-key", "my-application/0.0.1")
 
@@ -911,6 +915,69 @@ func ExampleDatabaseService_EstimatedCost() {
 	})
 
 	fmt.Printf("%#v\n", billing)
+}
+
+func ExampleDatabaseService_CreateDatabase() {
+	client := glesys.NewClient("CL12345", "your-api-key", "my-application/0.0.1")
+
+	details, _ := client.Databases.CreateDatabase(context.Background(), glesys.CreateInstanceDatabaseParams{
+		InstanceID: "db-12345",
+		Name:       "appdb",
+	})
+
+	fmt.Printf("%#v\n", details.Databases)
+}
+
+func ExampleDatabaseService_DeleteDatabase() {
+	client := glesys.NewClient("CL12345", "your-api-key", "my-application/0.0.1")
+
+	err := client.Databases.DeleteDatabase(context.Background(), "01a11fc5-6fbe-8888-9901-d4481d463827")
+
+	if err != nil {
+		fmt.Printf("Error removing database: %s", err)
+	}
+}
+
+func ExampleDatabaseService_CreateUser() {
+	client := glesys.NewClient("CL12345", "your-api-key", "my-application/0.0.1")
+
+	user, _, _ := client.Databases.CreateUser(context.Background(), glesys.CreateDatabaseUserParams{
+		InstanceID: "db-12345",
+		Name:       "appuser",
+	})
+
+	fmt.Printf("User: %s, Password: %s\n", user.Name, user.Password)
+}
+
+func ExampleDatabaseService_DeleteUser() {
+	client := glesys.NewClient("CL12345", "your-api-key", "my-application/0.0.1")
+
+	err := client.Databases.DeleteUser(context.Background(), "01a11fc5-6fc2-71ce-95b5-62bd3375b936")
+
+	if err != nil {
+		fmt.Printf("Error removing database user: %s", err)
+	}
+}
+
+func ExampleDatabaseService_ResetUserPassword() {
+	client := glesys.NewClient("CL12345", "your-api-key", "my-application/0.0.1")
+
+	user, _ := client.Databases.ResetUserPassword(context.Background(), "01a11fc5-6fc2-71ce-95b5-62bd3375b936")
+
+	fmt.Printf("New password: %s\n", user.Password)
+}
+
+func ExampleDatabaseService_SetUserPermissions() {
+	client := glesys.NewClient("CL12345", "your-api-key", "my-application/0.0.1")
+
+	details, _ := client.Databases.SetUserPermissions(context.Background(), glesys.UpdateDatabaseUserPermissionParams{
+		UserID: "01a11fc5-6fc2-71ce-95b5-62bd3375b936",
+		Permissions: []glesys.DatabaseUserPermission{
+			{DatabaseID: "01a11fc5-6fbe-7399-9901-d4481d463827", Permission: "READ"},
+		},
+	})
+
+	fmt.Printf("%#v\n", details.Users)
 }
 
 // BlockStorageVolumes
@@ -989,4 +1056,54 @@ func ExampleBlockStorageService_EstimatedCost() {
 	})
 
 	fmt.Printf("%#v\n", billing)
+}
+
+// DNSDomains - DNSSEC
+func ExampleDNSDomainService_EnableDNSSEC() {
+	client := glesys.NewClient("CL12345", "your-api-key", "my-application/0.0.1")
+
+	records, err := client.DNSDomains.EnableDNSSEC(context.Background(), "example.com")
+	if err != nil {
+		fmt.Printf("Error enabling DNSSEC: %s\n", err)
+		return
+	}
+
+	for _, record := range *records {
+		fmt.Printf("KeyTag: %d, Algorithm: %s, Digest: %s\n", record.KeyTag, record.AlgorithmName, record.Digest)
+	}
+}
+
+func ExampleDNSDomainService_DisableDNSSEC() {
+	client := glesys.NewClient("CL12345", "your-api-key", "my-application/0.0.1")
+
+	err := client.DNSDomains.DisableDNSSEC(context.Background(), "example.com")
+	if err != nil {
+		fmt.Printf("Error disabling DNSSEC: %s\n", err)
+	}
+}
+
+func ExampleDNSDomainService_AddDNSSECRecord() {
+	client := glesys.NewClient("CL12345", "your-api-key", "my-application/0.0.1")
+
+	record, err := client.DNSDomains.AddDNSSECRecord(context.Background(), glesys.AddDNSSECRecordParams{
+		DomainName: "example.com",
+		DNSKey:     "R2xlc3VzIQ==",
+		Flags:      257, // KSK
+		Algorithm:  13,  // ECDSA/SHA-256
+	})
+	if err != nil {
+		fmt.Printf("Error adding DNSSEC record: %s\n", err)
+		return
+	}
+
+	fmt.Printf("%#v\n", record)
+}
+
+func ExampleDNSDomainService_DeleteDNSSECRecord() {
+	client := glesys.NewClient("CL12345", "your-api-key", "my-application/0.0.1")
+
+	err := client.DNSDomains.DeleteDNSSECRecord(context.Background(), "ca4beee6-80cc-4e9c-b254-3ab9c71b3a3a")
+	if err != nil {
+		fmt.Printf("Error removing DNSSEC record: %s\n", err)
+	}
 }

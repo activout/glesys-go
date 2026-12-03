@@ -7,11 +7,21 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 ### Added
 - `Client.SetHTTPClient` and `Login.SetHTTPClient` to supply a custom `*http.Client`; `nil` restores the default.
 ### Changed
-- Servers `WithDefaults()` now uses the `debian-stable` template tag instead of the obsolete `Debian 11 (Bullseye)`.
 - The default HTTP client of `Client` and `Login` no longer follows redirects, to avoid forwarding credentials.
 ### Fixed
 - Reject empty or malformed JSON responses.
 - Always close response bodies and limit response size to 16 MiB.
+
+## [8.7.0] - 2026-12-03
+### Added
+- Implemented `database/listengines` endpoint.
+- DNSDomains - Implement DNSSEC related endpoints.
+- Databases - Add support for additional Users and InstanceDatabases.
+### Changed
+- Servers `WithDefaults()` now uses the `debian-stable` template tag instead of the obsolete `Debian 11 (Bullseye)`.
+- Email - `CreateAccountParams` no longer accept `Password`.
+### Fixed
+- `EmailQuotaPricelist.Amount` is now `float64`, like the other cost amounts. The API returns a JSON number, which made `EmailDomains.Costs()` fail to decode.
 
 ## [8.6.0] - 2026-11-04
 ### Added

@@ -1,6 +1,6 @@
 # SDK additions for elg
 
-Based on upstream `master` (commit `dae169a`, after v8.6.0). The module remains `github.com/glesys/glesys-go/v8`.
+Based on upstream release v8.7.0. The module remains `github.com/glesys/glesys-go/v8`.
 The original MIT licence and public methods remain intact.
 
 Proposed upstream (reworked after review):
@@ -16,10 +16,11 @@ Fork-only additions:
   `errors.As`. Non-JSON HTTP errors retain their status without exposing bodies.
 - `EmailAccountPatch`, `EditAccountPatch`, `CreateAccountWithSettings`:
   preserve explicitly supplied zero and empty settings. The new creation method
-  omits the undocumented arbitrary password parameter. The old method remains.
+  omits the undocumented arbitrary password parameter. Upstream v8.7.0 also dropped `Password` from `CreateAccountParams`.
 - `CostsDetails`: preserve actual pricing field types and decimal precision.
   Read-only production verification found numeric quota amounts that the old
-  string field could not decode.
+  string field could not decode. Upstream v8.7.0 fixed `Costs()` itself
+  (`EmailQuotaPricelist.Amount` is `float64`); `CostsDetails` stays for its precision.
 - `DNSRecordPatch` and `ServerPatch`: preserve explicit clearing during edits.
 
 Not carried (declined upstream in #144 and #147): `Client.Request`/`ValidateEndpoint`
