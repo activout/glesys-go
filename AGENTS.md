@@ -14,6 +14,11 @@ Our additions are listed in `ELG-PATCHES.md`.
 
 ## Syncing with upstream
 
+The `Upstream sync` workflow does steps 1–3 weekly (Monday 04:23 UTC, or run it by hand) and opens
+a PR from `elg/upstream-sync`, after testing the fork and building and testing elg against it.
+It never merges. If it fails, there is a conflict or a failing test: do the sync by hand as below.
+`CHANGELOG.md` uses the union merge driver (`.gitattributes`), so it no longer conflicts; tidy it in the PR.
+
 Remotes: `origin` = activout/glesys-go, `upstream` = glesys/glesys-go.
 Work in a worktree on a new branch from fresh `origin/elg-support`, never in the main checkout.
 

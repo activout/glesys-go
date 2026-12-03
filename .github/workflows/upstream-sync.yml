@@ -1,0 +1,89 @@
+name: Upstream sync
+
+# Weekly: merge glesys/glesys-go master into elg-support on the branch elg/upstream-sync,
+# test the fork, build and test activout/elg against it, and open a PR. Never merges.
+# A conflict or failing test fails the run; resolve it by hand as described in AGENTS.md.
+on:
+  schedule:
+    - cron: "23 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency: upstream-sync
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: elg-support
+          fetch-depth: 0
+          path: glesys-go
+
+      - name: Merge upstream
+        id: merge
+        working-directory: glesys-go
+        run: |
+          git remote add upstream https://github.com/glesys/glesys-go.git
+          git fetch --tags upstream master
+          if git merge-base --is-ancestor upstream/master HEAD; then
+            echo "elg-support already contains upstream master"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          version=$(git describe --tags upstream/master)
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c elg/upstream-sync
+          git merge --no-edit -m "Merge upstream $version" upstream/master
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v7
+        if: steps.merge.outputs.changed == 'true'
+        with:
+          repository: activout/elg
+          path: elg
+
+      - uses: actions/setup-go@v7
+        if: steps.merge.outputs.changed == 'true'
+        with:
+          go-version-file: elg/go.mod
+
+      - name: Test fork
+        if: steps.merge.outputs.changed == 'true'
+        working-directory: glesys-go
+        run: |
+          test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+          go vet ./...
+          go test -race ./...
+
+      - name: Build and test elg against the merged fork
+        if: steps.merge.outputs.changed == 'true'
+        working-directory: elg
+        run: |
+          go mod edit -replace github.com/glesys/glesys-go/v8=../glesys-go
+          go mod tidy
+          go vet ./...
+          go test -race ./...
+
+      - name: Open or update PR
+        if: steps.merge.outputs.changed == 'true'
+        working-directory: glesys-go
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.merge.outputs.version }}
+        run: |
+          git push --force origin elg/upstream-sync
+          if [ -z "$(gh pr list --head elg/upstream-sync --base elg-support --json number -q '.[].number')" ]; then
+            gh pr create --base elg-support --head elg/upstream-sync --title "Merge upstream $VERSION" --body "Automated weekly merge of glesys/glesys-go master ($VERSION).
+
+          The fork's gofmt, vet and race tests pass, and activout/elg main builds and passes vet and race tests against it.
+
+          Before merging, check CHANGELOG.md (merged with the union driver, so both sides' lines are kept) and update ELG-PATCHES.md. After merging, follow AGENTS.md: fast-forward master, pin elg to the merge commit and check docs/sdk-coverage.md for new endpoints."
+          fi
