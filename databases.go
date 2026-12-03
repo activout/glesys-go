@@ -19,15 +19,17 @@ type Database struct {
 
 // DatabaseDetails represents the detailed version of a database
 type DatabaseDetails struct {
-	DataCenterKey     string       `json:"datacenterkey"`
-	ID                string       `json:"id"`
-	Name              string       `json:"name"`
-	Engine            string       `json:"engine"`
-	EngineVersion     string       `json:"engineversion"`
-	Fqdn              string       `json:"fqdn"`
-	Status            string       `json:"status"`
-	Allowlist         []string     `json:"allowlist"`
-	Plan              DatabasePlan `json:"plan"`
+	DataCenterKey     string             `json:"datacenterkey"`
+	ID                string             `json:"id"`
+	Name              string             `json:"name"`
+	Databases         []InstanceDatabase `json:"databases,omitempty"`
+	Users             []DatabaseUser     `json:"users,omitempty"`
+	Engine            string             `json:"engine"`
+	EngineVersion     string             `json:"engineversion"`
+	Fqdn              string             `json:"fqdn"`
+	Status            string             `json:"status"`
+	Allowlist         []string           `json:"allowlist"`
+	Plan              DatabasePlan       `json:"plan"`
 	MaintenanceWindow struct {
 		WeekDay           string `json:"weekday"`
 		StartTime         string `json:"starttime"`
@@ -40,6 +42,12 @@ type DatabasePlan struct {
 	CPUCores     int    `json:"cpucores"`
 	MemoryInGib  int    `json:"memoryingib"`
 	StorageInGib int    `json:"storageingib"`
+}
+
+// DatabaseEngine is an engine with the versions that can be used to create a database
+type DatabaseEngine struct {
+	Engine   string   `json:"engine"`
+	Versions []string `json:"versions"`
 }
 
 type Billing struct {
@@ -61,7 +69,8 @@ type Billing struct {
 	} `json:"diff"`
 }
 
-// CreateDatabaseParams is used when creating a new database
+// CreateDatabaseParams is used when creating a new database.
+// Use ListEngines to get the valid values for Engine and EngineVersion.
 type CreateDatabaseParams struct {
 	PlanKey       string   `json:"plankey"`
 	Engine        string   `json:"engine"`
@@ -85,6 +94,40 @@ type ConnectionDetails struct {
 type EstimatedCostParams struct {
 	ID      string `json:"databaseid,omitempty"`
 	PlanKey string `json:"plankey"`
+}
+
+type InstanceDatabase struct {
+	DatabaseID string `json:"databaseid"`
+	Name       string `json:"name"`
+}
+
+type CreateInstanceDatabaseParams struct {
+	Name       string `json:"name"`
+	InstanceID string `json:"instanceid"`
+}
+
+type DatabaseUser struct {
+	Name        string                   `json:"username"`
+	Password    string                   `json:"password,omitempty"`
+	UserID      string                   `json:"userid,omitempty"`
+	Permissions []DatabaseUserPermission `json:"permissions,omitempty"`
+}
+
+type CreateDatabaseUserParams struct {
+	Name       string `json:"username"`
+	InstanceID string `json:"instanceid"`
+}
+
+type DatabaseUserPermission struct {
+	Name       string `json:"name,omitempty"`
+	DatabaseID string `json:"databaseid"`
+	Permission string `json:"permission"`
+}
+
+// UpdateDatabaseUserPermissionParams is used when setting permissions for a database user
+type UpdateDatabaseUserPermissionParams struct {
+	UserID      string                   `json:"userid"`
+	Permissions []DatabaseUserPermission `json:"permissions"`
 }
 
 // Create Creates a database
@@ -160,6 +203,17 @@ func (db *DatabaseService) ListPlans(context context.Context) (*[]DatabasePlan, 
 	return &data.Response.Plans, err
 }
 
+// ListEngines Get a list of database engines and the versions that can be used to create a database.
+func (db *DatabaseService) ListEngines(context context.Context) (*[]DatabaseEngine, error) {
+	data := struct {
+		Response struct {
+			Engines []DatabaseEngine
+		}
+	}{}
+	err := db.client.get(context, "database/listengines", &data)
+	return &data.Response.Engines, err
+}
+
 // EstimatedCost Estimate cost for a database instance, new or existing.
 func (db *DatabaseService) EstimatedCost(context context.Context, params EstimatedCostParams) (*Billing, error) {
 	data := struct {
@@ -169,4 +223,65 @@ func (db *DatabaseService) EstimatedCost(context context.Context, params Estimat
 	}{}
 	err := db.client.post(context, "database/estimatedcost", &data, params)
 	return &data.Response.Billing, err
+}
+
+// CreateDatabase Create a new database in the DBaaS instance
+func (db *DatabaseService) CreateDatabase(context context.Context, params CreateInstanceDatabaseParams) (*DatabaseDetails, error) {
+	data := struct {
+		Response struct {
+			Database DatabaseDetails
+		}
+	}{}
+	err := db.client.post(context, "database/createdatabase", &data, params)
+	return &data.Response.Database, err
+}
+
+// Delete a DBaaS database with id `databaseID`
+func (db *DatabaseService) DeleteDatabase(context context.Context, databaseID string) error {
+	return db.client.post(context, "database/deletedatabase", nil, struct {
+		DatabaseID string `json:"databaseid"`
+	}{databaseID})
+}
+
+// SetUserPermissions Update the DBaaS user permission set
+func (db *DatabaseService) SetUserPermissions(context context.Context, params UpdateDatabaseUserPermissionParams) (*DatabaseDetails, error) {
+	data := struct {
+		Response struct {
+			Database DatabaseDetails
+		}
+	}{}
+	err := db.client.post(context, "database/setuserpermissions", &data, params)
+	return &data.Response.Database, err
+}
+
+// CreateDatabaseUser Create a new user for DBaaS instance `instanceID`, return DatabaseUser and DatabaseDetails
+func (db *DatabaseService) CreateUser(context context.Context, params CreateDatabaseUserParams) (*DatabaseUser, *DatabaseDetails, error) {
+	data := struct {
+		Response struct {
+			User     DatabaseUser
+			Database DatabaseDetails
+		}
+	}{}
+	err := db.client.post(context, "database/createuser", &data, params)
+	return &data.Response.User, &data.Response.Database, err
+}
+
+// DeleteUser removes user from DBaaS instance
+func (db *DatabaseService) DeleteUser(context context.Context, userID string) error {
+	return db.client.post(context, "database/deleteuser", nil, struct {
+		UserID string `json:"userid"`
+	}{userID})
+}
+
+// ResetDatabaseUserPassword Return a new database user password
+func (db *DatabaseService) ResetUserPassword(context context.Context, userID string) (*DatabaseUser, error) {
+	data := struct {
+		Response struct {
+			User DatabaseUser
+		}
+	}{}
+	err := db.client.post(context, "database/resetuserpassword", &data, struct {
+		UserID string `json:"userid"`
+	}{userID})
+	return &data.Response.User, err
 }
